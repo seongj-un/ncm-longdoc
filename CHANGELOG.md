@@ -12,5 +12,7 @@
 - 섹션 작업자가 목표 분량 ±15%를 `ncm.sh count`로 확인하며 쓰고, 조립 전 `ncm.sh sizes`가 벗어난 섹션만 다시 쓰게 합니다.
 - 본문에 "확인 필요", 계획, 용어집 같은 내부 표현을 쓰지 않고 `notes.md`로 모음(`notes-appendix` 옵션). 조립 후 `ncm.sh lint`가 남은 표현을 경고합니다.
 - 문체를 계획에서 정한 하나로 고정(`TONE`), 검수 항목에 분량, 메타 언급, 깨진 참조, 문체 혼입 추가.
+- 사용량 절감(1차 로그 분석 기반, 추정치는 `eval/COST.md`): 작업자를 포그라운드로 한꺼번에 호출, `ncm.sh phase`로 단계 전환을 한 번의 호출로 처리, `ncm.sh context`로 작업자가 읽을 파일을 하나로 합침, 에이전트 `omitClaudeMd`와 `maxTurns` 축소, 옵션 `gist=main`(요지를 메인이 작성), 에이전트별 `effort` 주석.
+- 평가 도구: `eval/cost_breakdown.py`(단계별 비용 분석), `eval/cost_estimate.py`(절감 추정), 심사 실패는 `.failed`로 남기고 체인을 멈춤.
 - 저장소 자체가 Claude Code 마켓플레이스(`ncm-longdoc`).
 - 알려진 한계: 읽기·요약은 아직 없음, Windows 미지원(2단계), 한국어 문체 지침만 있음.

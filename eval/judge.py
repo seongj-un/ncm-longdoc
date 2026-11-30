@@ -115,6 +115,8 @@ def main():
         verdict = parse_verdict(text)
         if verdict is not None:
             break
+        if proc.returncode != 0 or ("limit" in text and "resets" in text):
+            break  # usage limit or CLI failure: a second call would only repeat it
     cost = total_cost
     text = "\n=== retry ===\n".join(texts)
     record = {
@@ -133,10 +135,16 @@ def main():
         w = str(verdict.get("winner"))
         record["winner_condition"] = {"1": doc1_c, "2": doc2_c}.get(w, "tie")
     os.makedirs(RESULTS, exist_ok=True)
-    with open(out_path, "w", encoding="utf-8") as fh:
+    # A judgement without a verdict is kept under .failed and does not count as done,
+    # so the next run repeats it, and this run stops the chain with a non-zero exit code.
+    target = out_path if verdict is not None else out_path + ".failed"
+    with open(target, "w", encoding="utf-8") as fh:
         json.dump(record, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
     print(json.dumps({k: record[k] for k in ("prompt", "round", "doc1", "doc2", "exit_code", "winner_condition") if k in record}, ensure_ascii=False))
+    if verdict is None:
+        print("no verdict (see " + target + ")", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
