@@ -34,7 +34,14 @@ usage: ncm.sh <command> ...
   ids <run-dir>                      section ids from plan.md, one per line
   title <run-dir>                    document title from plan.md
   missing <run-dir> L2|L3|L4         work items with no (or empty) result file
-  assemble <run-dir> <out-file>      join section files in plan order
+  assemble <run-dir> <out-file> [--notes-appendix]
+                                     join section files in plan order; warns on
+                                     leftover internal wording; optional appendix
+  count <file>                       characters (whitespace included) of a file
+  targets <run-dir>                  "<id> <target chars>" per section from plan.md
+  sizes <run-dir>                    actual vs target per section (writes sizes.txt)
+  notes <run-dir>                    collect notes/<id>.md into notes.md, print count
+  lint <file>                        warn about leftover internal wording
   failed <run-dir>                   items assembled from a fallback (one per line)
   mark <run-dir> <stage> start|end [agent-calls]
   fixed <run-dir> <count>            record how many sections the review fixed
@@ -130,7 +137,7 @@ cmd_init() {
     *[!A-Za-z0-9._-]*|.*|"") die "run-id may only contain letters, digits, . _ - and must not start with a dot" ;;
   esac
   local dir=".ncm/$rid"
-  mkdir -p "$dir/L2" "$dir/L3" "$dir/L4"
+  mkdir -p "$dir/L2" "$dir/L3" "$dir/L4" "$dir/notes"
   # an existing run keeps its files; levels is only written the first time
   [ -f "$dir/meta" ] || printf 'levels=%s\n' "$levels" > "$dir/meta"
   # Copy the plugin's reference files into the run folder. Workers (and a headless
@@ -165,17 +172,124 @@ cmd_missing() {
 }
 
 cmd_assemble() {
-  local dir=$1 out=$2 levels id tmp
+  local dir=$1 out=$2 appendix=${3:-} levels id tmp
   levels=$(meta_get "$dir" levels 3)
   [ -n "$(section_ids "$dir")" ] || die "plan.md has no sections (expected lines '### s01 | title')"
+  case "$appendix" in ""|--notes-appendix) ;; *) die "unknown option: $appendix" ;; esac
   tmp="$out.ncm-tmp"
   {
     printf '# %s\n\n' "$(cmd_title "$dir")"
     for id in $(section_ids "$dir"); do
       emit_section "$dir" "$id" "$levels"
     done
+    if [ "$appendix" = "--notes-appendix" ] && [ -f "$dir/notes.md" ] && grep -q '^- ' "$dir/notes.md"; then
+      printf '## 부록: 확인 필요 항목\n\n'
+      grep '^- ' "$dir/notes.md"
+      printf '\n'
+    fi
   } > "$tmp"
   mv "$tmp" "$out"
+  cmd_lint "$out" >&2
+}
+
+# --- size, notes, lint -------------------------------------------------------
+
+# Characters (not bytes) including whitespace: bytes minus UTF-8 continuation bytes.
+# Independent of the locale, so macOS and Linux agree.
+count_chars() { LC_ALL=C tr -d '\200-\277' < "$1" | wc -c | tr -d ' '; }
+
+cmd_count() { [ -f "$1" ] || die "no such file: $1"; count_chars "$1"; }
+
+section_target() { # <run-dir> <id> : target characters from "목표 분량: N자", empty if none
+  awk -v id="$2" '
+    /^### / { cur = ($2 == id) ? 1 : 0; next }
+    cur && /목표 분량/ { s = $0; sub(/.*목표 분량[^0-9]*/, "", s); gsub(/,/, "", s); if (match(s, /^[0-9]+/)) { print substr(s, 1, RLENGTH); exit } }
+  ' "$1/plan.md"
+}
+
+cmd_targets() { # <run-dir> : "<id> <target>" lines; warns on stderr if the sum is off the stated total
+  local dir=$1 id t sum=0 total
+  for id in $(section_ids "$dir"); do
+    t=$(section_target "$dir" "$id")
+    [ -n "$t" ] || die "section $id has no '목표 분량: N자' line in plan.md"
+    printf '%s %s\n' "$id" "$t"
+    sum=$((sum + t))
+  done
+  total=$(sed -n 's/^-[[:space:]]*전체 목표[^0-9]*\([0-9][0-9,]*\).*/\1/p' "$dir/plan.md" | head -n 1 | tr -d ',')
+  if [ -n "$total" ] && [ "$total" -gt 0 ]; then
+    if [ $((sum * 100)) -lt $((total * 95)) ] || [ $((sum * 100)) -gt $((total * 105)) ]; then
+      printf '경고: 섹션 목표 합 %s자가 전체 목표 %s자의 95~105%%를 벗어납니다. plan.md의 목표 분량을 고치세요.\n' "$sum" "$total" >&2
+    fi
+  fi
+}
+
+section_size() { # <run-dir> <id> <levels>
+  local dir=$1 id=$2 levels=$3 f n=0 c
+  if [ "$levels" = "4" ] && nonempty "$dir/L3/$id.md"; then
+    for f in "$dir/L4/$id"-*.md; do
+      [ -s "$f" ] && { c=$(count_chars "$f"); n=$((n + c)); }
+    done
+  elif nonempty "$dir/L3/$id.md"; then
+    n=$(count_chars "$dir/L3/$id.md")
+  fi
+  printf '%s' "$n"
+}
+
+cmd_sizes() { # <run-dir> : writes and prints sizes.txt (actual vs target per section)
+  local dir=$1 levels id t a pct flag ta=0 tt=0 out
+  levels=$(meta_get "$dir" levels 3)
+  out="$dir/sizes.txt"
+  : > "$out"
+  for id in $(section_ids "$dir"); do
+    t=$(section_target "$dir" "$id")
+    [ -n "$t" ] || t=0
+    a=$(section_size "$dir" "$id" "$levels")
+    pct=0; flag=ok
+    if [ "$t" -gt 0 ]; then
+      pct=$((a * 100 / t))
+      [ "$pct" -gt 115 ] && flag=over
+      [ "$pct" -lt 85 ] && flag=under
+    fi
+    [ "$a" -eq 0 ] && flag=missing
+    printf '%s actual=%s target=%s ratio=%s%% %s\n' "$id" "$a" "$t" "$pct" "$flag" >> "$out"
+    ta=$((ta + a)); tt=$((tt + t))
+  done
+  if [ "$tt" -gt 0 ]; then
+    printf 'total actual=%s target=%s ratio=%s%%\n' "$ta" "$tt" $((ta * 100 / tt)) >> "$out"
+  fi
+  cat "$out"
+}
+
+# Workers write open fact checks to <run>/notes/<id>.md as lines "- ...". Collect them.
+cmd_notes() { # <run-dir> : writes notes.md, prints the number of items
+  local dir=$1 id f n=0 c
+  mkdir -p "$dir/notes"
+  {
+    printf '# 확인 필요 항목\n\n'
+    for id in $(section_ids "$dir"); do
+      f="$dir/notes/$id.md"
+      [ -s "$f" ] || continue
+      c=$(grep -c '^- ' "$f" || true)
+      [ "$c" -gt 0 ] || continue
+      printf '## %s\n\n' "$(section_title "$dir" "$id")"
+      grep '^- ' "$f"
+      printf '\n'
+    done
+  } > "$dir/notes.md"
+  n=$(grep -c '^- ' "$dir/notes.md" || true)
+  printf '%s\n' "$n"
+}
+
+# Leftover internal wording in a finished document. Warns, never fails: a document
+# about "용어집" may use the word legitimately.
+META_PATTERN='확인 필요|용어집|plan\.md|style\.md|notes\.md|작성 지침|(^|[^A-Za-z0-9_])s[0-9][0-9]([^A-Za-z0-9_]|$)'
+cmd_lint() { # <file>
+  local n
+  [ -f "$1" ] || die "no such file: $1"
+  n=$(LC_ALL=C grep -cE "$META_PATTERN" "$1" || true)
+  [ "$n" -gt 0 ] || return 0
+  printf '경고: %s에 내부 용어로 보이는 표현이 %s줄 남아 있습니다(확인 필요, 용어집, plan.md, 섹션 id 등).\n' "$1" "$n"
+  LC_ALL=C grep -nE "$META_PATTERN" "$1" | head -n 5 | cut -c1-120
 }
 
 cmd_failed() {
@@ -221,6 +335,9 @@ cmd_summary() {
   [ -f "$dir/fixed.count" ] && fixed=$(tr -d ' \n' < "$dir/fixed.count")
   printf '섹션 %s개 / 단계별 시간: %s / 서브에이전트 호출 %s회 / 실패 항목 %s개 / 검수에서 고친 섹션 %s개' \
     "$n" "${stages:-기록 없음}" "$calls" "$failed" "$fixed"
+  if [ -f "$dir/notes.md" ]; then
+    printf ' / 확인 필요 %s건(%s)' "$(grep -c '^- ' "$dir/notes.md" || true)" "$dir/notes.md"
+  fi
   [ -n "$out" ] && printf ' / 출력: %s' "$out"
   printf '\n'
 }
@@ -232,7 +349,12 @@ case "$cmd" in
   ids) [ $# -eq 1 ] || usage; cmd_ids "$1" ;;
   title) [ $# -eq 1 ] || usage; cmd_title "$1" ;;
   missing) [ $# -eq 2 ] || usage; cmd_missing "$1" "$2" ;;
-  assemble) [ $# -eq 2 ] || usage; cmd_assemble "$1" "$2" ;;
+  assemble) [ $# -ge 2 ] || usage; cmd_assemble "$@" ;;
+  count) [ $# -eq 1 ] || usage; cmd_count "$1" ;;
+  targets) [ $# -eq 1 ] || usage; cmd_targets "$1" ;;
+  sizes) [ $# -eq 1 ] || usage; cmd_sizes "$1" ;;
+  notes) [ $# -eq 1 ] || usage; cmd_notes "$1" ;;
+  lint) [ $# -eq 1 ] || usage; cmd_lint "$1" ;;
   failed) [ $# -eq 1 ] || usage; cmd_failed "$1" ;;
   mark) [ $# -ge 3 ] || usage; cmd_mark "$@" ;;
   fixed) [ $# -eq 2 ] || usage; cmd_fixed "$1" "$2" ;;
