@@ -28,7 +28,9 @@ die() { printf 'ncm.sh: %s\n' "$*" >&2; exit 2; }
 usage() {
   cat >&2 <<'EOF'
 usage: ncm.sh <command> ...
-  init [--levels 2|3|4] [run-id]     create .ncm/<run-id>/ and print its path
+  init [--levels 2|3|4] [--lang korean] [run-id]
+                                     create .ncm/<run-id>/ (copies style.md and
+                                     plan-format.md into it) and print its path
   ids <run-dir>                      section ids from plan.md, one per line
   title <run-dir>                    document title from plan.md
   missing <run-dir> L2|L3|L4         work items with no (or empty) result file
@@ -109,15 +111,19 @@ emit_section() { # <run-dir> <id> <levels> ; prints the section, sets nothing
 }
 
 cmd_init() {
-  local levels=3 rid=""
+  local levels=3 rid="" lang=korean root
+  root=$(cd "$(dirname "$0")/.." && pwd)
   while [ $# -gt 0 ]; do
     case "$1" in
       --levels) [ $# -ge 2 ] || die "--levels needs a value"; levels=$2; shift 2 ;;
+      --lang) [ $# -ge 2 ] || die "--lang needs a value"; lang=$2; shift 2 ;;
       -*) die "unknown option: $1" ;;
       *) rid=$1; shift ;;
     esac
   done
   case "$levels" in 2|3|4) ;; *) die "levels must be 2, 3 or 4" ;; esac
+  case "$lang" in *[!a-z]*|"") die "lang must be lowercase letters (e.g. korean)" ;; esac
+  [ -f "$root/skills/write/references/$lang-style.md" ] || die "no style file for language: $lang"
   [ -n "$rid" ] || rid=$(date +%Y%m%d-%H%M%S)
   case "$rid" in
     *[!A-Za-z0-9._-]*|.*|"") die "run-id may only contain letters, digits, . _ - and must not start with a dot" ;;
@@ -126,6 +132,10 @@ cmd_init() {
   mkdir -p "$dir/L2" "$dir/L3" "$dir/L4"
   # an existing run keeps its files; levels is only written the first time
   [ -f "$dir/meta" ] || printf 'levels=%s\n' "$levels" > "$dir/meta"
+  # Copy the plugin's reference files into the run folder. Workers (and a headless
+  # `claude -p` run) can always read the working folder, but not the plugin folder.
+  cp "$root/skills/write/references/$lang-style.md" "$dir/style.md"
+  cp "$root/skills/write/references/plan-format.md" "$dir/plan-format.md"
   printf '%s\n' "$dir"
 }
 
