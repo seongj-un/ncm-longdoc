@@ -48,9 +48,9 @@ NCM의 거친 개념에서 세부로 내려가는 병렬 생성 방식을 서브
 ## 5. 조립과 검수
 1. `SCRIPT assemble $RUN $RUN/draft.md` (plan 순서대로 이어 붙임. 본문을 직접 읽어 옮기지 않습니다.)
 2. `fast`면 `SCRIPT assemble $RUN <출력 파일>`로 끝내고 6단계로.
-3. 아니면 에이전트 `ncm-longdoc:consistency-reviewer` 하나를 부릅니다(`RUN`, `DRAFT=$RUN/draft.md`, `STYLE`). 결과는 `$RUN/review.json`(`{"issues":[{"section","kind","fix"}]}`).
-4. `review.json`을 읽습니다. 지적이 있으면 **지적받은 섹션만** `section-writer`(`MODE=revise`, `ISSUES=<그 섹션의 fix들>`)로 한꺼번에 다시 고칩니다. 전체를 다시 쓰지 않습니다. 고친 섹션 수를 `echo <수> > $RUN/fixed.count`로 남깁니다. `levels 4`에서도 같은 호출입니다(작업자가 그 섹션의 문단 파일 중 지적과 관련된 것만 덮어씁니다).
-5. `SCRIPT assemble $RUN <출력 파일>`.
+3. 아니면 `SCRIPT mark $RUN review start` 뒤 에이전트 `ncm-longdoc:consistency-reviewer` 하나를 부릅니다(`RUN`, `DRAFT=$RUN/draft.md`, `STYLE`). 결과는 `$RUN/review.json`(`{"issues":[{"section","kind","fix"}]}`).
+4. `review.json`을 읽습니다. 지적이 있으면 **지적받은 섹션만** `section-writer`(`MODE=revise`, `ISSUES=<그 섹션의 fix들>`)로 한꺼번에 다시 고칩니다. 전체를 다시 쓰지 않습니다. 고친 섹션 수는 `SCRIPT fixed $RUN <수>`로 남깁니다. `levels 4`에서도 같은 호출입니다(작업자가 그 섹션의 문단 파일 중 지적과 관련된 것만 덮어씁니다).
+5. `SCRIPT mark $RUN review end <리뷰어 1 + 고친 섹션 수>`, 그다음 `SCRIPT assemble $RUN <출력 파일>`.
 
 ## 6. 마무리
 `SCRIPT summary $RUN <출력 파일>` 이 돌려주는 한 줄을 사용자의 언어로 알립니다(섹션 수, 단계별 시간, 서브에이전트 호출 수, 실패 항목, 검수에서 고친 섹션 수, 출력 파일). 본문을 대화에 다시 붙여 넣지 않습니다. 실패 항목이 있으면 어느 섹션인지 말하고 같은 run-id로 다시 부르면 그 부분만 다시 시도한다고 알립니다.

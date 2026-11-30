@@ -1,7 +1,7 @@
 ---
 name: section-writer
 description: ncm-longdoc의 L3(본문) 단계 작업자. 계획과 모든 섹션의 요지만 보고 섹션 하나의 본문을 파일로 씁니다. 같은 단계의 다른 섹션 본문은 보지 않습니다. 개요 쓰기, 문단 쓰기, 검수 지적 반영 모드도 맡습니다. ncm-longdoc:write 스킬이 섹션마다 한꺼번에 띄웁니다.
-tools: Read, Write, Bash
+tools: Read, Write
 model: inherit
 maxTurns: 12
 ---
@@ -42,4 +42,4 @@ maxTurns: 12
 - 서식은 STYLE의 서식 절을 따릅니다. 파일 외에 다른 곳에는 쓰지 않습니다.
 
 ## 마무리
-파일을 쓴 뒤 `wc -m < <쓴 파일>` 로 글자 수를 셉니다. 최종 답변은 정확히 한 줄입니다: `<ID> ok <글자 수>` (paragraph 모드는 `<ID>-<PARAGRAPH> ok <글자 수>`). 본문이나 설명을 답변에 넣지 않습니다. 쓰지 못했으면 `<ID> fail <이유 한 줄>`.
+파일을 쓴 뒤 최종 답변은 정확히 한 줄입니다: `<ID> ok` (paragraph 모드는 `<ID>-<PARAGRAPH> ok`). 글자 수는 세지 않습니다(조립 뒤 스크립트가 셉니다). 본문이나 설명을 답변에 넣지 않습니다. 쓰지 못했으면 `<ID> fail <이유 한 줄>`.

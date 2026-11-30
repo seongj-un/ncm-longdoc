@@ -37,6 +37,7 @@ usage: ncm.sh <command> ...
   assemble <run-dir> <out-file>      join section files in plan order
   failed <run-dir>                   items assembled from a fallback (one per line)
   mark <run-dir> <stage> start|end [agent-calls]
+  fixed <run-dir> <count>            record how many sections the review fixed
   summary <run-dir> [out-file]       one-line run summary
 EOF
   exit 2
@@ -198,6 +199,11 @@ cmd_mark() {
   printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$stage" "$ev" "$calls" >> "$dir/timing.log"
 }
 
+cmd_fixed() { # <run-dir> <count> : record how many sections the review fixed
+  case "$2" in *[!0-9]*|"") die "count must be a number" ;; esac
+  printf '%s\n' "$2" > "$1/fixed.count"
+}
+
 cmd_summary() {
   local dir=$1 out=${2:-} n failed stages calls fixed
   n=$(section_ids "$dir" | wc -l | tr -d ' ')
@@ -229,6 +235,7 @@ case "$cmd" in
   assemble) [ $# -eq 2 ] || usage; cmd_assemble "$1" "$2" ;;
   failed) [ $# -eq 1 ] || usage; cmd_failed "$1" ;;
   mark) [ $# -ge 3 ] || usage; cmd_mark "$@" ;;
+  fixed) [ $# -eq 2 ] || usage; cmd_fixed "$1" "$2" ;;
   summary) [ $# -ge 1 ] || usage; cmd_summary "$@" ;;
   *) usage ;;
 esac

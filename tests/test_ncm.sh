@@ -145,6 +145,9 @@ has "summary section count" "섹션 3개" "$S"
 has "summary stages" "L1 0s, L2 0s, L3 0s" "$S"
 has "summary calls" "호출 6회" "$S"
 has "summary out" "출력: out.md" "$S"
+"$NCM" fixed "$D" 2
+has "summary reports fixed sections" "고친 섹션 2개" "$("$NCM" summary "$D")"
+if "$NCM" fixed "$D" many >/dev/null 2>&1; then bad "non-numeric fixed count rejected"; else ok; fi
 if "$NCM" mark "$D" L1 pause >/dev/null 2>&1; then bad "bad mark event rejected"; else ok; fi
 
 printf '%s passed, %s failed\n' "$PASS" "$FAIL"
