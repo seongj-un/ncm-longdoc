@@ -45,6 +45,10 @@ usage: ncm.sh <command> ...
   failed <run-dir>                   items assembled from a fallback (one per line)
   mark <run-dir> <stage> start|end [agent-calls]
   fixed <run-dir> <count>            record how many sections the review fixed
+  phase <run-dir> <stage|end> [calls]
+                                     close the open stage (with its subagent calls), print
+                                     what it left missing, open <stage>, print its work list
+  context <run-dir>                  write ctx-gist.md and ctx-write.md (style + plan [+ gists])
   summary <run-dir> [out-file]       one-line run summary
 EOF
   exit 2
@@ -313,6 +317,72 @@ cmd_mark() {
   printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$stage" "$ev" "$calls" >> "$dir/timing.log"
 }
 
+# One Bash call per stage change instead of mark + ids + missing + sizes + notes:
+#   phase <run-dir> <stage> [calls]  closes the stage still open in timing.log (recording
+#   <calls> subagent calls for it), prints what is still missing from it, opens <stage> and
+#   prints its work list. `phase <run-dir> end [calls]` only closes.
+cmd_phase() {
+  local dir=$1 stage=$2 calls=${3:-0} open="" miss
+  case "$calls" in *[!0-9]*|"") die "calls must be a number" ;; esac
+  case "$stage" in
+    *[!A-Za-z0-9_-]*|"") die "stage name may only contain letters, digits, _ and -" ;;
+  esac
+  if [ -f "$dir/timing.log" ]; then
+    open=$(awk -F'\t' '$3 == "start" { o[$2] = 1 } $3 == "end" { delete o[$2] } END { for (s in o) { print s; exit } }' "$dir/timing.log")
+  fi
+  if [ -n "$open" ]; then
+    cmd_mark "$dir" "$open" end "$calls"
+    printf 'closed %s calls=%s\n' "$open" "$calls"
+    case "$open" in
+      L2|L3|L4)
+        miss=$(cmd_missing "$dir" "$open" | tr '\n' ' ' | sed 's/ $//')
+        printf 'missing %s: %s\n' "$open" "${miss:-none}"
+        ;;
+    esac
+    case "$open" in
+      L3|L4)
+        cmd_sizes "$dir"
+        printf 'notes: %s\n' "$(cmd_notes "$dir")"
+        ;;
+    esac
+  fi
+  [ "$stage" = end ] && return 0
+  cmd_mark "$dir" "$stage" start 0
+  case "$stage" in
+    L2|L3|L4)
+      cmd_context "$dir" > /dev/null  # fresh ctx-gist.md / ctx-write.md for this stage
+      miss=$(cmd_missing "$dir" "$stage" | tr '\n' ' ' | sed 's/ $//')
+      printf 'todo %s: %s\n' "$stage" "${miss:-none}"
+      ;;
+    *) printf 'open %s\n' "$stage" ;;
+  esac
+}
+
+# Context files so a worker needs one Read instead of one per file:
+#   ctx-gist.md  = style guide + plan
+#   ctx-write.md = style guide + plan + every L2 gist found so far, in plan order
+cmd_context() { # <run-dir>
+  local dir=$1 id
+  [ -f "$dir/plan.md" ] || die "plan.md not found in $dir"
+  {
+    printf '<<< 문체 지침 >>>\n\n'
+    cat "$dir/style.md"
+    printf '\n\n<<< 계획 >>>\n\n'
+    cat "$dir/plan.md"
+  } > "$dir/ctx-gist.md"
+  {
+    cat "$dir/ctx-gist.md"
+    for id in $(section_ids "$dir"); do
+      if nonempty "$dir/L2/$id.md"; then
+        printf '\n\n<<< 섹션 %s의 요지 >>>\n\n' "$id"
+        cat "$dir/L2/$id.md"
+      fi
+    done
+    printf '\n'
+  } > "$dir/ctx-write.md"
+  printf '%s\n%s\n' "$dir/ctx-gist.md" "$dir/ctx-write.md"
+}
+
 cmd_fixed() { # <run-dir> <count> : record how many sections the review fixed
   case "$2" in *[!0-9]*|"") die "count must be a number" ;; esac
   printf '%s\n' "$2" > "$1/fixed.count"
@@ -358,6 +428,8 @@ case "$cmd" in
   failed) [ $# -eq 1 ] || usage; cmd_failed "$1" ;;
   mark) [ $# -ge 3 ] || usage; cmd_mark "$@" ;;
   fixed) [ $# -eq 2 ] || usage; cmd_fixed "$1" "$2" ;;
+  phase) [ $# -ge 2 ] || usage; cmd_phase "$@" ;;
+  context) [ $# -eq 1 ] || usage; cmd_context "$1" ;;
   summary) [ $# -ge 1 ] || usage; cmd_summary "$@" ;;
   *) usage ;;
 esac

@@ -238,5 +238,44 @@ LW=$("$NCM" assemble "$DM" outl.md 2>&1 >/dev/null)
 has "assemble warns about leftover wording" "경고:" "$LW"
 if [ -s outl.md ]; then ok; else bad "assemble still writes the file when it warns"; fi
 
+# --- phase: one call per stage change ---
+DP=$("$NCM" init phase1)
+write_plan "$DP"
+eq "phase opens the first stage" "open L1" "$("$NCM" phase "$DP" L1)"
+PH=$("$NCM" phase "$DP" L2 0)
+has "phase closes the previous stage" "closed L1 calls=0" "$PH"
+has "phase lists the L2 work" "todo L2: s01 s02 s03" "$PH"
+printf '요지1\n' > "$DP/L2/s01.md"
+PH=$("$NCM" phase "$DP" L3 1)
+has "phase closes L2 with its call count" "closed L2 calls=1" "$PH"
+has "phase reports what L2 left missing" "missing L2: s02 s03" "$PH"
+has "phase lists the L3 work" "todo L3: s01 s02 s03" "$PH"
+printf '## 배경\n\n본문입니다.\n' > "$DP/L3/s01.md"
+printf -- '- 확인할 항목\n' > "$DP/notes/s01.md"
+PH=$("$NCM" phase "$DP" review 3)
+has "phase closes L3" "closed L3 calls=3" "$PH"
+has "phase reports what L3 left missing" "missing L3: s02 s03" "$PH"
+has "phase prints the sizes" "s01 actual=" "$PH"
+has "phase prints the notes count" "notes: 1" "$PH"
+has "phase opens a named stage" "open review" "$PH"
+PH=$("$NCM" phase "$DP" end 2)
+has "phase end closes the open stage" "closed review calls=2" "$PH"
+lacks "phase end opens nothing" "open" "$PH"
+has "summary sums the calls recorded by phase" "호출 6회" "$("$NCM" summary "$DP")"
+if "$NCM" phase "$DP" 'bad stage' >/dev/null 2>&1; then bad "phase rejects a stage name with a space"; else ok; fi
+if "$NCM" phase "$DP" L2 many >/dev/null 2>&1; then bad "phase rejects a non-numeric call count"; else ok; fi
+
+# --- context: one file per worker kind ---
+"$NCM" context "$DP" > /dev/null
+CG=$(cat "$DP/ctx-gist.md")
+CW=$(cat "$DP/ctx-write.md")
+has "ctx-gist carries the plan" "# 테스트 문서" "$CG"
+has "ctx-gist carries the style guide" "문체" "$CG"
+lacks "ctx-gist has no gists" "의 요지 >>>" "$CG"
+has "ctx-write carries the plan" "# 테스트 문서" "$CW"
+has "ctx-write carries an existing gist" "<<< 섹션 s01의 요지 >>>" "$CW"
+has "ctx-write carries the gist text" "요지1" "$CW"
+lacks "ctx-write skips a missing gist" "섹션 s02의 요지" "$CW"
+
 printf '%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
