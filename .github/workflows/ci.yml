@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: shellcheck
+        run: shellcheck scripts/ncm.sh tests/test_ncm.sh tests/test_install.sh eval/run_gen.sh eval/run_all.sh
+
+      - name: script tests (pure shell)
+        run: bash tests/test_ncm.sh
+
+      - name: bash 3.2 compatibility (macOS default bash)
+        run: |
+          # bash 3.2 has no associative arrays, mapfile or ${var,,}; the script must not use them
+          if grep -nE 'declare -A|mapfile|readarray|\$\{[A-Za-z_]+(,,|\^\^)' scripts/ncm.sh; then
+            echo "scripts/ncm.sh uses a bash 4+ feature" >&2
+            exit 1
+          fi
+
+      - name: manifests are valid JSON
+        run: |
+          python3 -m json.tool .claude-plugin/plugin.json > /dev/null
+          python3 -m json.tool .claude-plugin/marketplace.json > /dev/null
+
+      - name: claude plugin validate
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          claude plugin validate .
+        continue-on-error: true
+        # The validator is the authoritative check, but it needs the CLI from npm.
+        # Kept non-blocking so an npm outage does not fail unrelated changes.
