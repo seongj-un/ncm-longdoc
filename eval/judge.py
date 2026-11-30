@@ -16,7 +16,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RESULTS = os.path.join(HERE, "results")
+RESULTS = os.environ.get("NCM_EVAL_RESULTS") or os.path.join(HERE, "results")
 
 
 def read(path):
@@ -28,6 +28,48 @@ def strip_markers(text):
     # Hide plugin-only machinery so the judge cannot tell which side is the plugin
     # from a leftover marker. Failed-section markers stay visible in the metrics, not here.
     return re.sub(r"<!-- ncm: [^>]*-->\n?", "", text)
+
+
+CRITERIA = ("fulfill", "structure", "nodup", "korean", "flow")
+
+
+def ask(prompt):
+    with tempfile.TemporaryDirectory() as tmp:
+        proc = subprocess.run(
+            [
+                "claude", "-p", "--output-format", "json", "--disable-slash-commands",
+                "--disallowedTools", "Bash Read Write Edit Glob Grep WebFetch WebSearch Agent",
+            ],
+            input=prompt, capture_output=True, text=True, cwd=tmp, timeout=1200,
+        )
+    text, cost = proc.stdout, None
+    try:
+        envelope = json.loads(proc.stdout)
+        text = envelope.get("result", "")
+        cost = envelope.get("total_cost_usd")
+    except ValueError:
+        pass
+    return proc, text, cost
+
+
+def parse_verdict(text):
+    """Last line holding a complete, well-formed verdict, else None."""
+    for line in reversed(text.strip().splitlines()):
+        line = line.strip()
+        if not (line.startswith("{") and '"winner"' in line):
+            continue
+        try:
+            v = json.loads(line)
+        except ValueError:
+            return None
+        scores = v.get("scores")
+        ok = isinstance(scores, dict) and all(
+            isinstance(scores.get(k), dict)
+            and all(isinstance(scores[k].get(c), (int, float)) for c in CRITERIA)
+            for k in ("1", "2")
+        )
+        return v if ok and str(v.get("winner")) in ("1", "2", "tie") else None
+    return None
 
 
 def main():
@@ -57,33 +99,26 @@ def main():
         template.replace("{REQUEST}", request).replace("{DOC1}", doc1).replace("{DOC2}", doc2)
     )
 
-    with tempfile.TemporaryDirectory() as tmp:
-        proc = subprocess.run(
-            [
-                "claude", "-p", "--output-format", "json", "--disable-slash-commands",
-                "--disallowedTools", "Bash Read Write Edit Glob Grep WebFetch WebSearch Agent",
-            ],
-            input=prompt, capture_output=True, text=True, cwd=tmp, timeout=900,
-        )
-    raw = proc.stdout
-    text = ""
-    cost = None
-    try:
-        envelope = json.loads(raw)
-        text = envelope.get("result", "")
-        cost = envelope.get("total_cost_usd")
-    except ValueError:
-        text = raw
+    retry_note = (
+        "\n\n(앞선 응답은 마지막 줄의 JSON이 올바르지 않아 읽을 수 없었습니다. 같은 평가를 다시 하고, "
+        "마지막 줄에 중괄호를 모두 닫은 유효한 JSON 한 줄만 출력하세요.)"
+    )
+    total_cost = 0.0
+    attempts = 0
     verdict = None
-    for line in reversed(text.strip().splitlines()):
-        line = line.strip()
-        if line.startswith("{") and '"winner"' in line:
-            try:
-                verdict = json.loads(line)
-            except ValueError:
-                pass
+    texts = []
+    for note in ("", retry_note):
+        attempts += 1
+        proc, text, cost = ask(prompt + note)
+        total_cost += cost or 0.0
+        texts.append(text)
+        verdict = parse_verdict(text)
+        if verdict is not None:
             break
+    cost = total_cost
+    text = "\n=== retry ===\n".join(texts)
     record = {
+        "attempts": attempts,
         "prompt": name,
         "round": rnd,
         "doc1": doc1_c,

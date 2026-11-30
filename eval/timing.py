@@ -49,7 +49,7 @@ def main():
     run = sys.argv[1]
     root = sys.argv[2] if len(sys.argv) > 2 else os.environ.get(
         "NCM_EVAL_WORK", os.path.expanduser("~/work/ncm-eval-work"))
-    rdir = os.path.join(HERE, "results", run)
+    rdir = os.path.join(os.environ.get("NCM_EVAL_RESULTS") or os.path.join(HERE, "results"), run)
     res = {"run": run, "stages_s": stages(os.path.join(rdir, "artifacts", "timing.log"))}
     base, mains = transcripts(run, root)
     launches = []  # (timestamp, tool_use_id, description)

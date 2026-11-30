@@ -26,7 +26,8 @@ if [ -r /proc/meminfo ]; then
   done
 fi
 
-dir="$HERE/eval/results/$name-$cond"
+RES="${NCM_EVAL_RESULTS:-$HERE/eval/results}"
+dir="$RES/$name-$cond"
 if [ -e "$dir/metrics.json" ]; then echo "already done: $dir (delete it to rerun)" >&2; exit 0; fi
 mkdir -p "$dir"
 # Run in a scratch folder outside this repository: inside it Claude Code treats the
@@ -44,7 +45,8 @@ case "$cond" in
     args=(--permission-mode acceptEdits)
     ;;
   B)
-    prompt="/ncm-longdoc:write $request 출력 파일은 ./out.md 입니다."
+    # path (direct / levels) is chosen by the skill from the length; review is asked for explicitly
+    prompt="/ncm-longdoc:write $request 출력 파일은 ./out.md 입니다. review"
     args=(--plugin-dir "$HERE" --permission-mode acceptEdits --allowedTools "Bash($HERE/scripts/ncm.sh *)")
     ;;
   C)
@@ -64,7 +66,7 @@ echo "$rc" > exit_code.txt
 mkdir -p artifacts
 if [ -d .ncm ]; then
   for r in .ncm/*/; do
-    for f in plan.md review.json timing.log fixed.count; do
+    for f in plan.md review.json timing.log fixed.count sizes.txt notes.md meta; do
       [ -f "$r$f" ] && cp "$r$f" "artifacts/$f"
     done
   done
