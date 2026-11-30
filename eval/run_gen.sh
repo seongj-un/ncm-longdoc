@@ -29,7 +29,11 @@ fi
 dir="$HERE/eval/results/$name-$cond"
 if [ -e "$dir/metrics.json" ]; then echo "already done: $dir (delete it to rerun)" >&2; exit 0; fi
 mkdir -p "$dir"
-cd "$dir"
+# Run in a scratch folder outside this repository: inside it Claude Code treats the
+# .ncm/ files as "sensitive" (the repo root holds .claude-plugin/) and blocks the writes.
+work="${NCM_EVAL_WORK:-${TMPDIR:-/tmp}/ncm-eval-work}/$name-$cond"
+mkdir -p "$work"
+cd "$work"
 request=$(cat "$promptfile")
 
 case "$cond" in
@@ -65,5 +69,10 @@ if [ -d .ncm ]; then
     done
   done
 fi
+for f in out.md stream.jsonl stderr.txt exit_code.txt; do
+  [ -f "$f" ] && cp "$f" "$dir/$f"
+done
+rm -rf "$dir/artifacts"
+cp -R artifacts "$dir/artifacts"
 python3 "$HERE/eval/metrics.py" "$dir" $((end - start))
 echo "exit=$rc"
