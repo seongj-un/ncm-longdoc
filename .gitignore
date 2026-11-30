@@ -6,3 +6,6 @@ node_modules/
 eval/results/*/.ncm/
 eval/results/*/stream.jsonl
 eval/results/*/stderr.txt
+eval/results-r2/*/.ncm/
+eval/results-r2/*/stream.jsonl
+eval/results-r2/*/stderr.txt
