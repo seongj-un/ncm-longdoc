@@ -1,0 +1,14 @@
+{
+  "name": "ncm-longdoc",
+  "displayName": "ncm-longdoc",
+  "version": "0.1.0",
+  "description": "긴 문서를 거친 개념에서 세부로 단계를 내려가며, 같은 단계의 섹션을 서브에이전트로 병렬 작성합니다. NCM의 coarse-to-fine 병렬 생성 아이디어를 에이전트 수준에서 적용한 플러그인입니다.",
+  "author": {
+    "name": "박성준",
+    "url": "https://github.com/seongj-un"
+  },
+  "homepage": "https://github.com/seongj-un/ncm-longdoc",
+  "repository": "https://github.com/seongj-un/ncm-longdoc",
+  "license": "MIT",
+  "keywords": ["writing", "long-form", "korean", "subagents", "parallel"]
+}

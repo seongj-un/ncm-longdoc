@@ -1,0 +1,15 @@
+{
+  "name": "ncm-longdoc",
+  "description": "NCM식 긴 문서 쓰기 플러그인",
+  "owner": {
+    "name": "박성준",
+    "url": "https://github.com/seongj-un"
+  },
+  "plugins": [
+    {
+      "name": "ncm-longdoc",
+      "source": "./",
+      "description": "긴 문서(보고서, 설계 문서, 가이드, 제안서)를 계획, 요지, 본문 단계로 나눠 서브에이전트가 병렬로 쓰고 일관성을 검수합니다."
+    }
+  ]
+}
