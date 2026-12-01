@@ -94,7 +94,8 @@ def main():
         for u in seen.values():
             add(acc, u)
     total_cost = None
-    results = "results-r2" if root.rstrip("/").endswith("-r2") else "results"
+    suffix = root.rstrip("/").rsplit("-", 1)[-1]
+    results = f"results-{suffix}" if suffix in ("r2", "r3") else "results"
     p = os.path.join(HERE, results, run, "metrics.json")
     if os.path.exists(p):
         total_cost = json.load(open(p, encoding="utf-8")).get("cost_usd")
