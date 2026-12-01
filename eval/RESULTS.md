@@ -1,7 +1,7 @@
 # ncm-longdoc write v1 결과
 
 ## 3차 평가 (최신)
-범위는 허락된 것만: 시험, 남은 2차 심사 7회, 현재 코드의 long-C 생성 1회와 비용 분석, 새 long-C 심사 2회. 429나 한도 메시지는 없었고 체인은 01:57 UTC에 정상 종료, `claude -p` 프로세스 0개를 확인했습니다. 마지막 head SHA는 이 절 맨 아래 표기.
+범위는 허락된 것만: 시험, 남은 2차 심사 7회, 현재 코드의 long-C 생성 1회와 비용 분석, 새 long-C 심사 2회. 429나 한도 메시지는 없었고 체인은 01:57 UTC에 정상 종료, `claude -p` 프로세스 0개를 확인했습니다. 평가·결과 커밋 `a863dae01f5b5fbc8d78a60f167e84077d49f670`(이 파일을 저장소에 복사한 `eval/RESULTS.md`는 같은 커밋 기준, 이후 커밋은 이 SHA 줄 보정만).
 
 **시험(사용량 없음)**: `tests/test_ncm.sh` 100건 통과, `tests/test_install.sh` 0 실패, `claude plugin validate .` 통과, shellcheck 통과. 처음 실행한 새 코드(`phase`, `context`)도 고칠 것 없이 통과했습니다. 시험 단계에서 고친 것은 없고, 평가 준비로 `eval/cost_breakdown.py`가 3차 결과 폴더를 읽게 한 커밋 `e0c1551`만 있습니다.
 
