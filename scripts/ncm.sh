@@ -148,6 +148,7 @@ cmd_init() {
   # `claude -p` run) can always read the working folder, but not the plugin folder.
   cp "$root/skills/write/references/$lang-style.md" "$dir/style.md"
   cp "$root/skills/write/references/plan-format.md" "$dir/plan-format.md"
+  cp "$root/skills/write/references/worker-rules.md" "$dir/worker-rules.md"
   printf '%s\n' "$dir"
 }
 

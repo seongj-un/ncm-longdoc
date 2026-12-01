@@ -1,7 +1,7 @@
 ---
 name: write
 description: 긴 문서(보고서, 설계 문서, 가이드, 제안서, 백서 등 대략 1만 5천 자 이상)를 써 달라는 요청에 씁니다. 분량에 따라 직접 쓰기 또는 계획, 섹션별 요지와 본문을 서브에이전트로 병렬 작성하는 절차를 고릅니다. 1만 5천 자 미만이면 병렬 절차 없이 한 번에 씁니다. 수정, 교정, 요약, 번역, 코드 작성에는 쓰지 않습니다.
-argument-hint: "<요청> [출력 파일] [분량] [독자] [문체] [levels 2|3|4] [fast|review] [parallel] [gist=main] [review-plan] [notes-appendix]"
+argument-hint: "<요청> [출력 파일] [분량] [독자] [문체] [levels 2|3|4] [fast|review] [parallel] [gist=main] [workers=fork] [worker-model=sonnet|haiku] [max-sections=N] [review-plan] [notes-appendix]"
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/ncm.sh *)
 ---
 
@@ -24,7 +24,7 @@ NCM의 거친 개념에서 세부로 내려가는 병렬 생성 방식을 서브
 
 근거: 이 플러그인의 평가에서 한 번에 쓰기는 약 8.6~11초/천 자였고, 병렬 절차는 계획과 요지 단계의 고정 시간(약 80~115초)이 있어 약 1만 5천 자에서 손익분기였습니다(`eval/RESULTS.md`). 경계값은 재측정으로 바꿉니다.
 
-사용자가 명시하면 표보다 우선합니다: `parallel`(또는 병렬 절차를 원한다는 말)이면 짧아도 병렬, `levels N`이면 그 값, `fast`는 검수 생략, `review`는 검수 켬, `gist=main`은 요지를 서브에이전트 대신 메인이 씀(아래 3), `review-plan`은 계획을 보여 주고 한 번 확인, `notes-appendix`는 확인 필요 항목을 문서 끝 부록으로. 출력 파일 기본값은 `./<제목-슬러그>.md`. 기존 run-id(`.ncm/` 아래 폴더)를 말하면 그 폴더로 재개하며 병렬 경로입니다.
+사용자가 명시하면 표보다 우선합니다: `parallel`(또는 병렬 절차를 원한다는 말)이면 짧아도 병렬, `levels N`이면 그 값, `fast`는 검수 생략, `review`는 검수 켬, `gist=main`은 요지를 서브에이전트 대신 메인이 씀(아래 3), `workers=fork`는 본문 작업자를 fork로(아래 4-F), `worker-model=<별칭>`은 일반 작업자의 모델, `max-sections=N`은 섹션 수 상한(모두 기본 꺼짐, 비용 옵션), `review-plan`은 계획을 보여 주고 한 번 확인, `notes-appendix`는 확인 필요 항목을 문서 끝 부록으로. 출력 파일 기본값은 `./<제목-슬러그>.md`. 기존 run-id(`.ncm/` 아래 폴더)를 말하면 그 폴더로 재개하며 병렬 경로입니다.
 
 ## A. 직접 쓰기 (1만 5천 자 미만)
 병렬 절차를 쓰지 않습니다. 머릿속으로 구성을 정한 뒤 출력 파일에 한 번에 씁니다(Write 한 번). 규칙:
@@ -38,7 +38,7 @@ NCM의 거친 개념에서 세부로 내려가는 병렬 생성 방식을 서브
 
 ### 1. L1 계획 (당신이 직접, 1회)
 `SCRIPT init --levels <N> [run-id]` 가 실행 폴더(`.ncm/<run-id>`)를 출력합니다(이후 `RUN`, 절대 경로로 바꿔서). 이어서 `SCRIPT phase <RUN> L1`(단계 시간 기록 시작).
-`<RUN>/plan.md`를 `<RUN>/plan-format.md`(Read) 형식으로 씁니다. 품질의 대부분이 여기서 정해집니다. 섹션 3~15개, 섹션마다 "다루지 않을 것", 문체 한 줄, 전체 목표는 사용자가 요청한 분량 그대로, 섹션 목표 합은 그 95~105%. 섹션 제목 줄 `### s01 | 제목`과 `- 목표 분량: N자`는 스크립트가 읽습니다. 쓴 뒤 `SCRIPT targets <RUN>`을 실행해 `<id> <목표>` 목록을 얻고(경고가 나면 plan.md를 고침) 기억해 둡니다. 이미 `plan.md`가 있는 run-id면 다시 쓰지 않습니다.
+`<RUN>/plan.md`를 `<RUN>/plan-format.md`(Read) 형식으로 씁니다. 품질의 대부분이 여기서 정해집니다. 섹션 3~15개, 섹션마다 "다루지 않을 것", 문체 한 줄, 전체 목표는 사용자가 요청한 분량 그대로, 섹션 목표 합은 그 95~105%. 섹션 제목 줄 `### s01 | 제목`과 `- 목표 분량: N자`는 스크립트가 읽습니다. `max-sections=N`이면 섹션을 N개 이하로 크게 나누고 섹션 목표를 그만큼 키웁니다(작업자 수가 줄어 비용이 줄지만 섹션 하나가 길어져 분량 맞추기와 일관성이 어려워집니다). 쓴 뒤 `SCRIPT targets <RUN>`을 실행해 `<id> <목표>` 목록을 얻고(경고가 나면 plan.md를 고침) 기억해 둡니다. 이미 `plan.md`가 있는 run-id면 다시 쓰지 않습니다.
 
 ### 2. 병렬 단계 공통 규칙
 - 단계가 바뀔 때마다 `SCRIPT phase <RUN> <다음 단계> <방금 끝난 단계에서 부른 서브에이전트 수>` 한 번만 호출합니다. 이 한 호출이 앞 단계를 닫고, 그 단계에 남은 항목(`missing`), 분량(`sizes`)과 확인 필요 항목(`notes`)을 알려 주고, 다음 단계를 열고 일감 목록(`todo`)과 작업자용 `ctx-gist.md`, `ctx-write.md`를 만듭니다. `mark`, `ids`, `missing`을 따로 부르지 않습니다.
@@ -54,6 +54,18 @@ NCM의 거친 개념에서 세부로 내려가는 병렬 생성 방식을 서브
 ### 4. L3 본문과 분량 보정
 `SCRIPT phase <RUN> L3 <L2에서 부른 수>` 가 L2의 `missing`을 알리고 `todo L3`를 줍니다. 모든 섹션에 `ncm-longdoc:section-writer`를 한꺼번에 호출(`MODE=section`, `levels 4`면 `MODE=outline` 뒤 `SCRIPT missing <RUN> L4`의 `<id>-<pNN>` 항목마다 `MODE=paragraph`, `PARAGRAPH=pNN`, `TARGET`은 그 문단의 약 500자). 결과 `<RUN>/L3/<id>.md`(문단은 `L4/`).
 다 끝나면 `SCRIPT phase <RUN> review <L3에서 부른 수>`(검수를 끄면 `assemble`)를 호출합니다. 출력의 `sizes`에서 `over`나 `under`인 섹션이 있으면 그 섹션만 `MODE=revise`, `ISSUES=분량: 목표 <T>자 대비 현재 <A>자. 목표의 85~115% 안으로 줄이거나 채울 것`으로 한꺼번에 한 번 다시 부르고 `SCRIPT sizes <RUN>`을 다시 실행합니다(`fast`에서도 합니다). `notes:` 숫자는 작업자가 남긴 확인 필요 항목 수입니다(문서 본문에는 들어가지 않습니다).
+
+### 4-F. `workers=fork` (본문 작업자를 fork로, 옵션)
+일반 작업자는 각자 같은 맥락(계획, 요지, 문체 지침)을 새로 캐시에 씁니다. fork는 메인과 같은 시스템 프롬프트, 도구, 모델, 대화 기록을 물려받아 **첫 요청부터 메인의 프롬프트 캐시를 읽으므로**(`sub-agents.md`의 fork 절, `prompt-caching.md`) 그 반복이 사라집니다. 대신 다음을 지킵니다.
+- 쓸 수 있는지 확인: fork는 Claude Code 2.1.302 이상에서 기본으로 켜져 있고(`CLAUDE_CODE_FORK_SUBAGENT=0`이거나 `permissions.deny`에 `Agent(fork)`가 있으면 꺼짐) 설정을 직접 읽을 수단이 없으므로, 첫 fork 호출이 오류로 끝나면 `workers=fork`를 포기하고 일반 작업자(4)로 돌아가 한 줄로 알립니다(자동 되돌림). 문서에 fork를 부르는 Agent 호출 인자가 명시되어 있지 않습니다(권한 규칙 `Agent(fork)`로 미루어 `subagent_type: "fork"`로 추정). 이 추정이 틀리면 위의 되돌림으로 처리됩니다.
+- fork는 메인의 대화를 모두 봅니다. 그래서 L3 전에 메인 대화에 계획, 문체 지침, 모든 요지가 들어 있어야 합니다: `SCRIPT phase <RUN> L3 <수>` 뒤 `<RUN>/ctx-write.md`와 `<RUN>/worker-rules.md`를 Read로 한 번 읽습니다(`gist=main`이면 요지는 이미 대화에 있으니 `<RUN>/style.md`와 `worker-rules.md`만). 메인 대화에 사용자와의 이전 긴 대화가 있으면 그 분량이 fork마다 캐시 읽기로 더해지니, 긴 대화 끝에서는 일반 작업자가 나을 수 있습니다.
+- 모든 fork를 **한 메시지에서 한꺼번에** 호출합니다. 그래야 같은 단계의 다른 섹션 본문이 서로 보이지 않습니다(NCM 규칙). fork 호출 prompt는 `ID`, `MODE`, `TARGET`, `TONE`, `SCRIPT`, `MATERIALS` 줄만 쓰고 "worker-rules.md의 규칙을 따라 `<ID>`만 쓴다"고 덧붙입니다.
+- fork는 백그라운드로 돌고 끝날 때마다 알림이 메인에 옵니다(메인은 알림 턴마다 큰 맥락을 읽습니다). 알림에는 한 줄로만 답하고(예: `ok`), 결과는 파일로만 받습니다. 모두 끝나면 4의 `phase`로 넘어갑니다.
+- fork는 메인의 모델을 씁니다(`worker-model`은 fork에는 적용되지 않음). 도구도 메인과 같아서 `count`만 쓰라는 제한은 규칙(worker-rules.md)과 권한 설정이 합니다.
+- 수정 재작성(`MODE=revise`)도 같은 방식으로 fork를 쓸 수 있습니다. 요지(L2)는 fork보다 `gist=main`이 싸고(요지 하나가 작아 fork의 메인 맥락 읽기가 이득보다 큼), 대신 직렬 출력이라 시간이 늘어납니다.
+
+### 4-M. `worker-model=<별칭>` (옵션)
+일반 작업자 Agent 호출에 `model` 인자로 별칭(`sonnet`, `haiku`)을 넘깁니다(문서: per-invocation `model` 파라미터는 별칭만 받음). 같은 가족 별칭이면 메인 모델 그대로 돌 수 있습니다. 비용은 크게 줄지만 문체와 연결 품질이 떨어질 수 있어 기본은 꺼짐이고, 쓰면 검수를 켜는 것을 권합니다. fork에는 적용되지 않습니다.
 
 ### 5. 조립과 검수
 1. `SCRIPT assemble <RUN> <RUN>/draft.md` (본문을 직접 읽어 옮기지 않습니다. 내부 표현이 남았으면 경고가 나옵니다).

@@ -45,6 +45,7 @@ if [ -d "$D/L2" ] && [ -d "$D/L3" ] && [ -d "$D/L4" ]; then ok; else bad "init c
 eq "init stores levels" "levels=3" "$(cat "$D/meta")"
 if cmp -s "$D/style.md" "$HERE/skills/write/references/korean-style.md"; then ok; else bad "init copies the style guide into the run folder"; fi
 if cmp -s "$D/plan-format.md" "$HERE/skills/write/references/plan-format.md"; then ok; else bad "init copies plan-format.md into the run folder"; fi
+if cmp -s "$D/worker-rules.md" "$HERE/skills/write/references/worker-rules.md"; then ok; else bad "init copies worker-rules.md into the run folder"; fi
 if "$NCM" init --lang nosuch x2 >/dev/null 2>&1; then bad "unknown language rejected"; else ok; fi
 if "$NCM" init --lang '../x' x3 >/dev/null 2>&1; then bad "language with a path rejected"; else ok; fi
 "$NCM" init --levels 4 run1 >/dev/null
