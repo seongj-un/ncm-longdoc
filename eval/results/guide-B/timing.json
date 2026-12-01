@@ -1,0 +1,25 @@
+{
+  "run": "guide-B",
+  "stages_s": {
+    "L1": 57,
+    "L2": 44,
+    "L3": 43,
+    "review": 57
+  },
+  "subagent_start_delay_s": {
+    "n": 25,
+    "median": 1.2,
+    "max": 1.6,
+    "sum": 31.6
+  },
+  "subagent_run_s": {
+    "n": 25,
+    "median": 20.4,
+    "max": 28.1,
+    "sum": 509.7
+  },
+  "wall_seconds": 226.0,
+  "chars": 20544,
+  "seconds_per_1000_chars": 11.0,
+  "unaccounted_s": 25.0
+}

@@ -1,0 +1,24 @@
+{
+  "run": "design-C",
+  "stages_s": {
+    "L1": 45,
+    "L2": 38,
+    "L3": 40
+  },
+  "subagent_start_delay_s": {
+    "n": 22,
+    "median": 1.2,
+    "max": 1.5,
+    "sum": 27.4
+  },
+  "subagent_run_s": {
+    "n": 22,
+    "median": 19.0,
+    "max": 27.0,
+    "sum": 418.6
+  },
+  "wall_seconds": 143.0,
+  "chars": 11122,
+  "seconds_per_1000_chars": 12.86,
+  "unaccounted_s": 20.0
+}

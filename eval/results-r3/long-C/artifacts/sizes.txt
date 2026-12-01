@@ -1,0 +1,14 @@
+s01 actual=2574 target=2800 ratio=91% ok
+s02 actual=3642 target=3400 ratio=107% ok
+s03 actual=2870 target=3200 ratio=89% ok
+s04 actual=3308 target=3000 ratio=110% ok
+s05 actual=3096 target=3400 ratio=91% ok
+s06 actual=2940 target=2800 ratio=105% ok
+s07 actual=3825 target=3400 ratio=112% ok
+s08 actual=2871 target=2800 ratio=102% ok
+s09 actual=2844 target=3200 ratio=88% ok
+s10 actual=2883 target=3200 ratio=90% ok
+s11 actual=2723 target=3000 ratio=90% ok
+s12 actual=2598 target=2900 ratio=89% ok
+s13 actual=2434 target=2700 ratio=90% ok
+total actual=38608 target=39800 ratio=97%

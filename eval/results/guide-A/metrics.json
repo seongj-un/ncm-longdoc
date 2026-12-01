@@ -1,0 +1,16 @@
+{
+  "wall_seconds": 122.0,
+  "chars": 14122,
+  "chars_no_space": 10920,
+  "sections": 12,
+  "subagent_calls": 0,
+  "failed_sections": 0,
+  "permission_blocks": 0,
+  "claude_duration_ms": 120221,
+  "num_turns": 4,
+  "cost_usd": 0.5537628,
+  "output_tokens": 14620,
+  "subtype": "success",
+  "is_error": false,
+  "has_output": true
+}

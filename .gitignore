@@ -1,3 +1,11 @@
 .ncm/
 .DS_Store
 node_modules/
+
+# 평가 실행 중 만들어지는 중간 산출물과 로그(요약본은 artifacts/에 둠)
+eval/results/*/.ncm/
+eval/results/*/stream.jsonl
+eval/results/*/stderr.txt
+eval/results-r2/*/.ncm/
+eval/results-r2/*/stream.jsonl
+eval/results-r2/*/stderr.txt

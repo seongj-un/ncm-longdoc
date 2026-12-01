@@ -1,0 +1,12 @@
+{
+  "attempts": 2,
+  "prompt": "long",
+  "round": 2,
+  "doc1": "A",
+  "doc2": "B",
+  "exit_code": 1,
+  "cost_usd": 0.0,
+  "verdict": null,
+  "judge_text": "You've hit your 5-hour limit · resets 10am (UTC)\n=== retry ===\nYou've hit your 5-hour limit · resets 10am (UTC)",
+  "stderr_tail": ""
+}
